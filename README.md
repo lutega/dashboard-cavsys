@@ -86,4 +86,4 @@ pertanyaan di luar tiga topik) dan alur `/puas` / `/tidak`.
 - `src/data.js` – domain & contoh pertanyaan, parameter kavitasi + validasi flag, data contoh, adapter udara/gambut/Firebase, jawaban mode demo
 - `src/app.js` – UI (Asisten AI, Data, Riwayat, dialog), klien Chat Trigger n8n, polling
 - `src/icons.js` – ikon SVG
-- `src/panorama.svg`, `src/Inter.woff2` (+ `OFL.txt`) – aset
+- `src/Inter.woff2` (+ `OFL.txt`) – font

@@ -272,8 +272,13 @@ function renderChat(){
   requestAnimationFrame(()=>{
     if(messages.length>2||waiting){
       log.scrollTop=log.scrollHeight
-      const final=log.lastElementChild
-      if(final&&final.offsetHeight>log.clientHeight-16)log.scrollTop-=final.offsetHeight-log.clientHeight+20
+      // A new answer that does not fit: show it from its question down instead of from its last line,
+      // so the reader starts at the beginning rather than mid-text at the top edge of the stream.
+      const last=messages[messages.length-1], q=[...log.querySelectorAll('.user-line')].pop()
+      if(!waiting&&last?.who==='assistant'&&q){
+        const top=q.getBoundingClientRect().top-log.getBoundingClientRect().top+log.scrollTop-12
+        if(top<log.scrollTop)log.scrollTop=Math.max(0,top)
+      }
     }else log.scrollTop=0
   })
 }
