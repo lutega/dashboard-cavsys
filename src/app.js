@@ -63,7 +63,7 @@ function spark(p,n,big=false) {
   const points=p.points, min=Math.min(...points), range=Math.max(...points)-min
   const w=big?500:118, h=big?130:42
   const id='grad'+n+(big?'large':'small')
-  const coords=points.map((v,i)=>[+(3+(w-7)*i/(points.length-1)).toFixed(1),+(h-6-(h-12)*(v-min)/range).toFixed(1)])
+  const coords=points.map((v,i)=>[+(3+(w-7)*i/(points.length-1)).toFixed(1),+(range?h-6-(h-12)*(v-min)/range:h/2).toFixed(1)])
   let line='M'+coords[0].join(' ')
   for(let i=1;i<coords.length;i++){
     const [x,y]=coords[i], [x0,y0]=coords[i-1],mid=(x+x0)/2
@@ -102,7 +102,7 @@ function showPayload(s=source) {
 }
 function showDetail(i) {
   const d=source.data,p=parameters[i],chart=source.demo&&p.points
-  const details=chart?'<div class="chart-area"><strong>Tren simulasi · 1 jam</strong>'+spark(p,i,true)+'<div class="chart-time"><span>18.47</span><span>19.17</span><span>19.47 WIB</span></div></div><p>Hanya nilai terakhir yang berasal dari contoh payload. Titik sebelumnya merupakan ilustrasi.</p>':'<p>'+(d[p.key]!=null?'Tersedia satu pembacaan.':'Parameter ini tidak dikirim pada pembacaan tersebut.')+'</p>'
+  const details=chart?'<div class="chart-area"><strong>Tren simulasi · 1 jam</strong>'+spark(p,i,true)+'<div class="chart-time"><span>'+clock(Date.parse(d.ts)-36e5)+'</span><span>'+clock(Date.parse(d.ts)-18e5)+'</span><span>'+clock(d.ts)+' WIB</span></div></div><p>Hanya nilai terakhir yang berasal dari contoh payload. Titik sebelumnya merupakan ilustrasi.</p>':'<p>'+(d[p.key]!=null?'Tersedia satu pembacaan.':'Parameter ini tidak dikirim pada pembacaan tersebut.')+'</p>'
   openDialog(p.label,'<div class="detail-value">'+sensorIcon(p)+'<strong>'+esc(reading(d,i))+'</strong></div><p>'+esc(d.device_id)+' · '+day(d.ts)+' · '+clock(d.ts)+' WIB</p><code>'+p.camel+' · '+p.key+'</code>'+details+'<div class="actions"><button class="secondary" data-act="payload">Lihat JSON</button><button class="primary" data-act="pick" data-n="'+i+'">'+icon('chat',17)+'Tanya Cavita</button></div>')
 }
 function renderHistory(){
@@ -165,6 +165,7 @@ function renderChat(){
 }
 function sizeInput(){
   const el=$('question')
+  el.setCustomValidity('')
   el.style.height='auto'
   el.style.height=Math.min(Math.max(el.scrollHeight,24),100)+'px'
 }
@@ -306,7 +307,10 @@ document.addEventListener('click',e=>{
     case 'reset':changeData(sourceDemo);break
     case 'about':openDialog('Tentang data sensor','<p>'+(source.demo?'Nilai terakhir berasal dari contoh telemetri esp32-01. Grafik satu jam menggunakan data simulasi untuk memperlihatkan bentuk tren.':'Nilai berasal dari satu payload JSON yang dimuat di browser.')+'</p><p>Waktu sensor ditampilkan dalam WIB (UTC+7). Status RUNNING atau STOPPED menunjukkan kondisi alat pada waktu pembacaan tersebut.</p><p>Kolom yang tidak dikirim ditandai sebagai belum tersedia. Sensor DHT mengukur kelembapan udara di sekitar alat.</p><div class="actions"><button data-act="payload" class="primary">Lihat payload JSON</button></div>');break
     case 'copy-json':copyText(JSON.stringify(dialogContext.data,null,2),el);break
-    case 'retry':ask(msg.text);break
+    case 'retry':
+      if(busy)break
+      if(compatible(active)&&n===active.messages.length-2&&active.messages[n+1].kind==='error')active.messages.splice(n,2)
+      ask(msg.text);break
     case 'copy':copyText(msg.text.replaceAll('**',''),el);break
     case 'upvote':case 'downvote':
       msg.vote=msg.vote===action?null:action
@@ -339,6 +343,7 @@ $('modal').addEventListener('click',e=>{
   if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)$('modal').close()
 })
 $('question').oninput=sizeInput
+$('question').oninvalid=e=>e.target.setCustomValidity('Tulis pertanyaan terlebih dahulu.')
 $('question').onkeydown=e=>{
   if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){
     e.preventDefault()
