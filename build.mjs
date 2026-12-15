@@ -13,7 +13,7 @@ const pick = (key, def = '') => process.env[key] ?? env[key] ?? def
 const CONFIG = {
   appName: pick('APP_NAME', 'Lingka'),
   // Placeholder until the Learning Agent workflow is active; a URL containing <...> counts as "not set" (demo mode).
-  n8nChatUrl: pick('N8N_CHAT_URL', 'https://n8n.amarmsd.my.id/webhook/<WEBHOOK_ID>/chat'),
+  n8nChatUrl: pick('N8N_CHAT_URL', 'https://n8n.amarmsd.my.id/webhook/1882a79d-9732-4f4a-86b4-92778599db27/chat'),
   // Public, read-only Firebase Realtime Database (no token). Set to an empty value to force demo data.
   firebaseDbUrl: pick('FIREBASE_DB_URL', 'https://ufb-dwc-default-rtdb.asia-southeast1.firebasedatabase.app').replace(/\/+$/, ''),
   cavitationPath: pick('CAVITATION_PATH', 'experiments/cavitation').replace(/^\/+|\/+$/g, ''),

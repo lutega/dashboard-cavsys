@@ -31,7 +31,7 @@ Saat build, skrip juga mengambil **snapshot** data udara dari API (lihat di bawa
 | Kunci | Bawaan | Keterangan |
 |---|---|---|
 | `APP_NAME` | `Lingka` | Nama aplikasi di judul/brand |
-| `N8N_CHAT_URL` | `https://n8n.amarmsd.my.id/webhook/<WEBHOOK_ID>/chat` | URL Chat Trigger n8n. Selama masih berisi `<...>`, aplikasi memakai mode demo |
+| `N8N_CHAT_URL` | `https://n8n.amarmsd.my.id/webhook/1882a79d-9732-4f4a-86b4-92778599db27/chat` | URL Chat Trigger n8n (Learning Agent). Kosong atau berisi `<...>` (mis. `<WEBHOOK_ID>`) = mode demo |
 | `FIREBASE_DB_URL` | `https://ufb-dwc-default-rtdb.asia-southeast1.firebasedatabase.app` | Basis Realtime Database (baca publik) |
 | `CAVITATION_PATH` | `experiments/cavitation` | Path perangkat; dibaca `<path>/esp32_01/latest.json` dan `esp32_02` |
 | `CAV_REFRESH_SECONDS` | `15` | Interval polling Firebase |
