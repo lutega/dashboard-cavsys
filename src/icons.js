@@ -31,6 +31,10 @@ const marks = {
   search:'<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>',
   trend:'<path d="M3 19h18M3 19V4M6 14l4-5 4 3 6-7"/>',
   message:'<path d="M21 14a4 4 0 0 1-4 4H9l-6 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"/><path d="M8 11h.1m3.9 0h.1m3.9 0h.1"/>',
+  wind:'<path d="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h7"/>',
+  refresh:'<path d="M20 11A8 8 0 0 0 5.6 6.4L3 9M3 4v5h5M4 13a8 8 0 0 0 14.4 4.6L21 15m0 5v-5h-5"/>',
+  alert:'<path d="M12 3 2 20h20zM12 10v4m0 3v.3"/>',
+  pin:'<path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12Z"/><circle cx="12" cy="9" r="2.5"/>',
   edit:'<path d="m4 15 12-12q3-3 5 2L9 18l-6 2zM13 6l5 5"/>'
 }
 function icon(name, size = 20) {

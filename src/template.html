@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#087f64">
-<title>Cavita • Asisten Kavitasi</title>
+<title>{{APP_NAME}} • Asisten Lingkungan</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 48'%3E%3Cpath d='M21 1C18 6 4 17 4 29c0 5 1.8 8.7 4.1 11.2C7 26 18 23 28.2 18.1q3.9-1.9 3.6-5.6Z' fill='%230a8868'/%3E%3Cpath d='M35 16C28 26 11 23 10.1 42Q15 46 22 46c15.8 0 25.8-15 13-30Z' fill='%231cb69c'/%3E%3Cpath d='M10.1 42Q15 46 22 46q17 0 18.2-16C30 39 21 32 10.1 42' fill='%23096955'/%3E%3Cpath d='M13 39c6-8 17-6 22-17-1 15-14 10-22 17Z' fill='%23edfff9'/%3E%3C/svg%3E">
 <style>
 /* FONT-LICENSE */
@@ -14,18 +14,18 @@
 <body>
 <header class="top">
   <div class="top-inner frame">
-    <button class="brand" data-act="chat" aria-label="Cavita, kembali ke asisten">
+    <button class="brand" data-act="chat" aria-label="{{APP_NAME}}, kembali ke asisten">
       <svg width="41" height="44" viewBox="0 0 44 48" aria-hidden="true">
         <path d="M21 1C18 6 4 17 4 29c0 5 1.8 8.7 4.1 11.2C7 26 18 23 28.2 18.1q3.9-1.9 3.6-5.6Z" fill="#0a8868"/>
         <path d="M35 16C28 26 11 23 10.1 42Q15 46 22 46c15.8 0 25.8-15 13-30Z" fill="#1cb69c"/>
         <path d="M10.1 42Q15 46 22 46q17 0 18.2-16C30 39 21 32 10.1 42" fill="#096955"/>
         <path d="M13 39c6-8 17-6 22-17-1 15-14 10-22 17Z" fill="#edfff9"/>
       </svg>
-      Cavita
+      {{APP_NAME}}
     </button>
     <nav aria-label="Navigasi utama">
       <button data-act="chat" data-page="chat" aria-current="page"><i data-icon="message"></i>Asisten AI</button>
-      <button data-act="sensors" data-page="sensors"><i data-icon="chart"></i>Data Sensor</button>
+      <button data-act="sensors" data-page="sensors"><i data-icon="chart"></i>Data</button>
       <button data-act="history" data-page="history"><i data-icon="history"></i>Riwayat</button>
     </nav>
     <div class="tools">
@@ -41,17 +41,17 @@
     <header class="hero">
       <!-- PANORAMA -->
       <div class="hero-copy">
-        <h1>Asisten Kavitasi</h1>
-        <p>Tanyakan kondisi air, tanah, atau kinerja alat.</p>
+        <h1>Asisten Lingkungan</h1>
+        <p>Tanyakan kualitas udara Kota Bandung, lahan gambut, atau alat kavitasi.</p>
         <button class="new-chat" data-act="new"><i data-icon="plus" data-size="18"></i> Chat baru</button>
       </div>
     </header>
-    <div class="stream" id="stream" role="log" aria-label="Percakapan dengan Cavita AI" aria-live="polite" tabindex="0"></div>
+    <div class="stream" id="stream" role="log" aria-label="Percakapan dengan {{APP_NAME}} AI" aria-live="polite" tabindex="0"></div>
     <div class="compose">
       <div id="prompts" aria-label="Saran pertanyaan"></div>
       <form id="ask">
-        <button class="icon-btn insert" type="button" data-act="insert" aria-label="Pilih parameter sensor" title="Pilih parameter sensor"><i data-icon="plus" data-size="21"></i></button>
-        <textarea rows="1" maxlength="3000" enterkeyhint="send" id="question" placeholder="Tanya Cavita AI..." aria-label="Pertanyaan untuk Cavita AI" required></textarea>
+        <button class="icon-btn insert" type="button" data-act="insert" aria-label="Contoh pertanyaan" title="Contoh pertanyaan"><i data-icon="plus" data-size="21"></i></button>
+        <textarea rows="1" maxlength="3000" enterkeyhint="send" id="question" placeholder="Tanya {{APP_NAME}} AI..." aria-label="Pertanyaan untuk {{APP_NAME}} AI" required></textarea>
         <button id="send" aria-label="Kirim pertanyaan" title="Kirim pertanyaan"><i data-icon="send" data-size="22"></i></button>
       </form>
       <small id="disclaimer"></small>
@@ -63,7 +63,7 @@
     <div id="threads"></div>
   </section>
   <section class="panel page" id="sensors" hidden></section>
-  <aside class="panel monitor" id="monitor" aria-label="Ringkasan sensor"></aside>
+  <aside class="panel monitor" id="monitor" aria-label="Ringkasan data"></aside>
 </main>
 <dialog id="modal" aria-labelledby="modal-title">
   <header><h2 id="modal-title"></h2><button data-act="close" aria-label="Tutup" class="icon-btn"><i data-icon="close" data-size="22"></i></button></header>
