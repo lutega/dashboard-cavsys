@@ -499,3 +499,11 @@ code.inline{display:inline;padding:1px 5px;font-size:.85em;border-radius:5px}
 /* Keep dialog buttons reachable when the dialog content scrolls */
 #modal-body .actions{position:sticky;bottom:0;background:white;margin:22px -24px -25px;padding:14px 24px 20px;border-top:1px solid var(--light);z-index:1}
 @media (max-width:730px){#modal-body .actions{margin:18px -18px -18px;padding:12px 18px 16px}}
+/* Peat 24-hour summary (summary24h from the n8n proxy) */
+.card .day{border-top:1px dashed var(--light);padding-top:10px}
+.card .day>small{display:block;font-size:.76rem;color:var(--muted);margin-bottom:6px}
+.card .day dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px}
+.card .day dd{font-size:.9rem}
+.card .day dd small{display:block;font-size:.72rem;color:var(--muted);font-weight:500}
+.card .day dd.warn{color:#b87400}
+.card .day dd.crit{color:#c23b3b}

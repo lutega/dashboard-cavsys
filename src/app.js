@@ -54,9 +54,9 @@ function sourceLine(k){
     if(s.mode==='live')return 'Live · Firebase · diperbarui '+clock(s.loadedAt)+' WIB'+(demo?' · '+s.fallback+' (perangkat itu memakai data contoh)':'')
     return 'Data contoh'+(CONFIG.firebaseDbUrl?why:' (Firebase belum diatur)')
   }
-  if(s.mode==='live')return 'Live · '+(k==='air'?'API kualitas udara':'Supabase')+' · diperbarui '+clock(s.loadedAt)+' WIB'
+  if(s.mode==='live')return 'Live · proxy n8n · diperbarui '+clock(s.loadedAt)+' WIB'+(s.filled?' · '+s.filled+' kecamatan dari snapshot build':'')
   if(s.mode==='snapshot')return 'Snapshot API saat build · '+stamp(s.at)+why
-  return 'Data contoh'+(k==='peat'&&!CONFIG.peatApiUrl?' (Supabase belum diatur)':why)
+  return 'Data contoh'+((k==='peat'?CONFIG.peatProxyUrl:CONFIG.airProxyUrl)?why:' (proxy n8n belum diatur)')
 }
 const sourceClass=k=>(state[k].mode||'demo')+(state[k].fallback?' warn':'')
 
@@ -120,7 +120,7 @@ function monitorBody(){
   }
   if(tab==='peat'){
     if(!(s.items||[]).length)return '<p class="empty-state">Data lahan gambut belum tersedia.</p>'
-    return s.items.map(p=>{const h=hoursAgo(p.at);return '<button class="row" data-act="ask-about" data-q="'+esc('Bagaimana kondisi lahan gambut di '+(p.lokasi||p.id)+'?')+'"><span class="row-main"><strong>'+esc(p.id)+(p.lokasi?' · '+esc(p.lokasi):'')+'</strong><small>Kelembaban '+num(p.moisture)+' % · pH '+num(p.ph)+' · '+num(p.temperature)+' °C</small><small class="'+(h>24?'stale':'')+'">'+(h>24?icon('alert',13):'')+stamp(p.at)+'</small></span>'+cat(p.status,PEAT_STATUS[p.status]||'#6b7d79')+'</button>'}).join('')
+    return s.items.map(p=>{const h=hoursAgo(p.at);return '<button class="row" data-act="ask-about" data-q="'+esc('Bagaimana kondisi lahan gambut di '+(p.lokasi||p.id)+'?')+'"><span class="row-main"><strong>'+esc(p.id)+(p.lokasi?' · '+esc(p.lokasi):'')+'</strong><small>Kelembaban '+num(p.moisture)+' % · pH '+num(p.ph)+' · '+num(p.temperature)+' °C</small><small class="'+(h>24?'stale':'')+'">'+(h>24?icon('alert',13):'')+stamp(p.at)+'</small>'+(p.day?'<small>24 jam: '+(p.day.warning??0)+' warning · '+(p.day.critical??0)+' critical</small>':'')+'</span>'+cat(p.status,PEAT_STATUS[p.status]||'#6b7d79')+'</button>'}).join('')
   }
   return CAV_DEVICES.map(([dev])=>{
     const d=s.devices?.[dev]
@@ -145,6 +145,16 @@ function airPage(s){
   '<div class="aq-table" role="table" aria-label="Kualitas udara per kecamatan"><div class="aq-row head" role="row"><span>Kecamatan</span><span>PM2.5 rata-rata · ISPU paling sering</span><span>PM10</span><span>Heat index · kategori paling sering</span><span></span></div>'+
   items.map(a=>'<div class="aq-row" role="row"><span class="aq-name"><strong>'+esc(a.kecamatan)+'</strong><small>'+(a.kota?esc(a.kota)+' · ':'')+(a.n??'—')+' bacaan · '+esc(period(a))+'</small></span><span class="aq-ispu"><span class="bar"><i style="width:'+Math.min(100,(a.pm25??0)/max*100).toFixed(1)+'%;--c:'+catColor(ISPU,a.category)+'"></i></span><span class="aq-val">'+num(a.pm25)+' <small>µg/m³</small></span>'+cat(a.category,catColor(ISPU,a.category))+'</span><span class="aq-num"><small>PM10 </small>'+num(a.pm10)+' <small>µg/m³</small></span><span class="aq-num"><small>Heat index </small>'+num(a.heatIndex)+' <small>°C</small> '+cat(a.heatCategory,catColor(HEAT,a.heatCategory))+'</span>'+askBtn('Bagaimana kualitas udara di '+a.kecamatan+'?')+'</div>').join('')+'</div>'
 }
+// 24-hour summary (summary24h from the proxy): range of moisture/pH and how many readings were warning/critical.
+function peatDay(d){
+  if(!d)return ''
+  const pct=v=>d.n?' ('+num(v/d.n*100,0)+' %)':''
+  return '<div class="day"><small>24 jam terakhir · '+(d.n??'—')+' bacaan</small><dl>'+
+    '<div><dt>Kelembaban</dt><dd>'+num(d.moistureMin)+'–'+num(d.moistureMax)+' %<small>rata-rata '+num(d.moistureAvg)+'</small></dd></div>'+
+    '<div><dt>pH</dt><dd>'+num(d.phMin)+'–'+num(d.phMax)+'<small>rata-rata '+num(d.phAvg)+'</small></dd></div>'+
+    '<div><dt>Warning</dt><dd class="'+(d.warning?'warn':'')+'">'+(d.warning??'—')+'<small>'+pct(d.warning)+'</small></dd></div>'+
+    '<div><dt>Critical</dt><dd class="'+(d.critical?'crit':'')+'">'+(d.critical??'—')+'<small>'+pct(d.critical)+'</small></dd></div></dl></div>'
+}
 function peatPage(s){
   const items=s.items||[]
   if(!items.length)return '<p class="empty-state">Data lahan gambut belum tersedia.</p>'
@@ -152,7 +162,7 @@ function peatPage(s){
     return '<article class="card" style="--c:'+c+'"><header><span><strong>'+esc(p.id)+'</strong><small>'+icon('pin',14)+esc(p.lokasi||'Lokasi tidak diketahui')+'</small></span>'+cat(p.status,c)+'</header>'+
     '<div class="big"><small>Kelembaban tanah</small><strong>'+num(p.moisture)+' <small>%</small></strong><span class="bar"><i style="width:'+Math.max(0,Math.min(100,p.moisture??0))+'%;--c:'+c+'"></i></span></div>'+
     '<dl><div><dt>pH</dt><dd>'+num(p.ph)+'</dd></div><div><dt>Suhu</dt><dd>'+num(p.temperature)+' °C</dd></div>'+(p.latitude!=null?'<div><dt>Koordinat</dt><dd>'+num(p.latitude,4)+', '+num(p.longitude,4)+'</dd></div>':'')+'</dl>'+
-    (p.reason?'<p class="reason">'+esc(p.reason)+'</p>':'')+
+    (p.reason?'<p class="reason">'+esc(p.reason)+'</p>':'')+peatDay(p.day)+
     '<footer><small class="'+(h>24?'stale':'')+'">'+(h>24?icon('alert',14)+'Lebih dari 24 jam lalu · ':'')+stamp(p.at)+'</small><button class="secondary" data-act="ask-about" data-q="'+esc('Bagaimana kondisi lahan gambut di '+(p.lokasi||p.id)+'?')+'">'+icon('chat',16)+'Tanya</button></footer></article>'}).join('')+'</div>'
 }
 function cavPage(s){
@@ -176,7 +186,7 @@ function cavPage(s){
 function renderSensors(){
   const s=state[tab]
   const body=!s.loadedAt?'<p class="empty-state">Memuat data…</p>':tab==='air'?airPage(s):tab==='peat'?peatPage(s):cavPage(s)
-  const note={air:'Rata-rata bacaan sensor bergerak pada periode yang tercantum; kategori dihitung dari bacaan sesaat, bukan ISPU 24 jam resmi. Untuk kondisi per lokasi dan saran, tanyakan ke asisten.',peat:'Status dan alasan ditampilkan apa adanya dari tabel sensor_logs. Riwayat dan statistik tersedia lewat asisten.',cav:'Nilai dengan flag ...Valid = false atau saat sensorFault aktif tidak ditampilkan. Tekanan alat dalam Pa, target dalam bar. Data diperbarui otomatis setiap '+CONFIG.cavRefreshSeconds+' detik.'}[tab]
+  const note={air:'Rata-rata bacaan sensor bergerak pada periode yang tercantum; kategori dihitung dari bacaan sesaat, bukan ISPU 24 jam resmi. Untuk kondisi per lokasi dan saran, tanyakan ke asisten.',peat:'Status dan alasan ditampilkan apa adanya dari sensor_logs (RPC Supabase lewat proxy n8n). Diperbarui otomatis setiap '+CONFIG.peatRefreshSeconds+' detik; riwayat lebih panjang tersedia lewat asisten.',cav:'Nilai dengan flag ...Valid = false atau saat sensorFault aktif tidak ditampilkan. Tekanan alat dalam Pa, target dalam bar. Data diperbarui otomatis setiap '+CONFIG.cavRefreshSeconds+' detik.'}[tab]
   $('sensors').innerHTML='<div class="page-header"><h1>Data lingkungan</h1><button class="secondary" data-act="refresh">'+icon('refresh',17)+'Muat ulang</button></div>'+tabs(true)+
     '<div class="domain-head">'+domainIcon(tab)+'<span><strong>'+DOMAINS[tab].label+'</strong><small>'+DOMAINS[tab].desc+'</small></span><span class="src '+sourceClass(tab)+'"><b></b>'+esc(sourceLine(tab))+'</span></div>'+
     body+'<p class="caption">'+icon('info',18)+'<span>'+note+'</span></p>'
@@ -445,7 +455,7 @@ document.addEventListener('click',e=>{
     case 'refresh':refresh().then(()=>notify('Data dimuat ulang.'));break
     case 'payload':showPayload(el.dataset.dev);break
     case 'copy-json':copyText(JSON.stringify(dialogContext,null,2),el);break
-    case 'about':openDialog('Tentang '+APP,'<p>'+esc(APP)+' adalah antarmuka chatbot Learning Agent (n8n) untuk tiga topik: kualitas udara Kota Bandung, lahan gambut (PG-001 s.d. PG-003), dan alat kavitasi ESP32-01/02. Satu percakapan dapat membahas beberapa topik sekaligus.</p><p>Panel data membaca sumber yang sama dengan tool agen: API kualitas udara, RPC sensor_latest Supabase, dan Firebase Realtime Database (read-only). Bila sumber tidak bisa dimuat, snapshot atau data contoh ditampilkan.</p><p>Nilai jawaban dengan tombol Puas atau Tidak puas (setara mengetik /puas atau /tidak). Penilaian disimpan pada jawaban terakhir di sesi yang sama dan dipakai Learning Element.</p><p>Waktu ditampilkan dalam WIB (UTC+7).</p>');break
+    case 'about':openDialog('Tentang '+APP,'<p>'+esc(APP)+' adalah antarmuka chatbot Learning Agent (n8n) untuk tiga topik: kualitas udara Kota Bandung, lahan gambut (PG-001 s.d. PG-003), dan alat kavitasi ESP32-01/02. Satu percakapan dapat membahas beberapa topik sekaligus.</p><p>Panel data membaca sumber yang sama dengan tool agen: kualitas udara dan lahan gambut lewat proxy n8n (API kualitas udara dan RPC Supabase sensor_latest dan ringkasan 24 jam), serta Firebase Realtime Database untuk kavitasi (read-only). Bila sumber tidak bisa dimuat, snapshot atau data contoh ditampilkan.</p><p>Nilai jawaban dengan tombol Puas atau Tidak puas (setara mengetik /puas atau /tidak). Penilaian disimpan pada jawaban terakhir di sesi yang sama dan dipakai Learning Element.</p><p>Waktu ditampilkan dalam WIB (UTC+7).</p>');break
     case 'retry':
       if(busy)break
       if(compatible(active)&&n===active.messages.length-2&&active.messages[n+1].kind==='error')active.messages.splice(n,2)
@@ -491,9 +501,8 @@ $('ask').onsubmit=e=>{
 configView()
 go('chat')
 refresh()
-// Cavitation polls Firebase often; the other sources only while they are live.
-if(CONFIG.firebaseDbUrl)setInterval(()=>{if(!document.hidden)refresh(['cav'])},Math.max(5,CONFIG.cavRefreshSeconds)*1000)
-setInterval(()=>{
-  const live=['air','peat'].filter(k=>state[k].mode==='live')
-  if(live.length&&!document.hidden)refresh(live)
-},Math.max(60,CONFIG.refreshSeconds)*1000)
+// Polling: cavitation (Firebase) often, peat every minute, air rarely (historical data).
+const poll=(key,on,seconds,min)=>{if(on)setInterval(()=>{if(!document.hidden)refresh([key])},Math.max(min,seconds)*1000)}
+poll('cav',CONFIG.firebaseDbUrl,CONFIG.cavRefreshSeconds,5)
+poll('peat',CONFIG.peatProxyUrl,CONFIG.peatRefreshSeconds,15)
+poll('air',CONFIG.airProxyUrl,CONFIG.airRefreshSeconds,60)

@@ -17,16 +17,18 @@ const CONFIG = {
   // Public, read-only Firebase Realtime Database (no token). Set to an empty value to force demo data.
   firebaseDbUrl: pick('FIREBASE_DB_URL', 'https://ufb-dwc-default-rtdb.asia-southeast1.firebasedatabase.app').replace(/\/+$/, ''),
   cavitationPath: pick('CAVITATION_PATH', 'experiments/cavitation').replace(/^\/+|\/+$/g, ''),
+  // Dashboard data proxies in n8n (public GET, CORS for the dashboard origin). Empty value = demo data.
+  peatProxyUrl: pick('PEAT_PROXY_URL', 'https://n8n.amarmsd.my.id/webhook/dashboard/peat'),
+  airProxyUrl: pick('AIR_PROXY_URL', 'https://n8n.amarmsd.my.id/webhook/dashboard/air'),
+  // Air-quality API, used only at build time for the fallback snapshot (it sends no CORS headers).
   airApiUrl: pick('AIR_API_URL', 'https://api-n8n.amarmsd.my.id').replace(/\/+$/, ''),
-  peatApiUrl: pick('PEAT_API_URL'),
-  peatApiKey: pick('PEAT_API_KEY'),
   cavRefreshSeconds: Number(pick('CAV_REFRESH_SECONDS', '15')) || 15,
-  refreshSeconds: Number(pick('REFRESH_SECONDS', '300')) || 300
+  peatRefreshSeconds: Number(pick('PEAT_REFRESH_SECONDS', '60')) || 60,
+  airRefreshSeconds: Number(pick('AIR_REFRESH_SECONDS', '600')) || 600
 }
-if (CONFIG.peatApiKey) console.warn('! PEAT_API_KEY is embedded in dist/index.html and visible to anyone who opens the page. Use a key protected by RLS (Supabase anon key) or a proxy.')
 
 // The air-quality API sends no CORS headers, so the browser usually cannot call it directly.
-// Embed a snapshot taken at build time (AIR_SNAPSHOT=0 to skip); the page still tries the live API first.
+// Embed a snapshot taken at build time (AIR_SNAPSHOT=0 to skip) as fallback for the n8n air proxy.
 async function airSnapshot() {
   if (!CONFIG.airApiUrl || pick('AIR_SNAPSHOT', '1') === '0') return null
   const get = async path => { const r = await fetch(CONFIG.airApiUrl + path, { signal: AbortSignal.timeout(20000) }); if (!r.ok) throw Error('HTTP ' + r.status + ' ' + path); return r.json() }
@@ -35,7 +37,7 @@ async function airSnapshot() {
     const items = (await Promise.all(names.map(n => get('/konteks?kecamatan=' + encodeURIComponent(n)).catch(() => null)))).filter(Boolean)
       .map(({ id, text, metadata }) => ({ id, text, metadata }))
     return { fetchedAt: new Date().toISOString(), items }
-  } catch (err) { console.warn('! Snapshot kualitas udara gagal (' + err.message + '); halaman memakai API live atau data contoh.'); return null }
+  } catch (err) { console.warn('! Snapshot kualitas udara gagal (' + err.message + '); halaman memakai proxy n8n atau data contoh.'); return null }
 }
 const snapshot = await airSnapshot()
 const scripts = ['const CONFIG = ' + JSON.stringify(CONFIG) + ';\nconst AIR_SNAPSHOT = ' + JSON.stringify(snapshot).replace(/</g, '\\u003c') + ';', ...['icons.js','data.js','app.js'].map(file => {
@@ -54,4 +56,4 @@ const html = get('template.html')
 mkdirSync(new URL('./dist/',import.meta.url),{recursive:true})
 writeFileSync(new URL('./dist/index.html',import.meta.url),html)
 const on = v => v && !/[<>]/.test(v) ? 'diatur' : 'demo'
-console.log('Built ' + CONFIG.appName + ' · ' + Buffer.byteLength(html) + ' bytes · n8n: ' + on(CONFIG.n8nChatUrl) + ' · kavitasi: ' + on(CONFIG.firebaseDbUrl) + ' · udara: ' + (snapshot ? 'snapshot ' + snapshot.items.length + ' kecamatan + live' : on(CONFIG.airApiUrl)) + ' · gambut: ' + on(CONFIG.peatApiUrl))
+console.log('Built ' + CONFIG.appName + ' · ' + Buffer.byteLength(html) + ' bytes · n8n: ' + on(CONFIG.n8nChatUrl) + ' · kavitasi: ' + on(CONFIG.firebaseDbUrl) + ' · udara: proxy ' + on(CONFIG.airProxyUrl) + (snapshot ? ' + snapshot ' + snapshot.items.length + ' kecamatan' : '') + ' · gambut: proxy ' + on(CONFIG.peatProxyUrl))

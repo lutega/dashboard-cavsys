@@ -125,7 +125,8 @@ async function fetchJSON(url,options={}) {
 }
 const toNum = v => v==null||v===''?null:Number.isFinite(+v)?+v:null
 
-// Air quality API (FastAPI): GET /kecamatan -> ["COBLONG", ...]; GET /konteks?kecamatan=X -> {id,text,metadata:{...}}.
+// Air quality: /konteks records {id,text,metadata:{...}} per kecamatan, from the n8n proxy
+// (AIR_PROXY_URL -> {fetchedAt, items:[...]}) or the build-time snapshot of the FastAPI service.
 function normalizeAir(rec) {
   const m=rec?.metadata||rec||{}
   return {
@@ -135,36 +136,50 @@ function normalizeAir(rec) {
     n:toNum(m.n_bacaan), from:m.tanggal_awal||'', to:m.tanggal_akhir||'', text:typeof rec?.text==='string'?rec.text:'', lat:toNum(m.lat_pusat), lon:toNum(m.long_pusat)
   }
 }
-async function fetchAir(base) {
-  const names=await fetchJSON(base+'/kecamatan')
-  if (!Array.isArray(names)) throw Error('format daftar kecamatan tidak dikenali')
-  const recs=await Promise.all(names.map(n=>fetchJSON(base+'/konteks?kecamatan='+encodeURIComponent(n)).catch(()=>null)))
-  return recs.filter(Boolean).map(normalizeAir)
+const airKey = a => a.kecamatan.toUpperCase()
+function uniqueAir(recs) {
+  const seen=new Map()
+  for (const a of recs.filter(Boolean).map(normalizeAir)) if (a.kecamatan&&!seen.has(airKey(a))) seen.set(airKey(a),a)
+  return [...seen.values()]
 }
 async function loadAir() {
-  const base=CONFIG.airApiUrl.replace(/\/+$/,'')
-  const snapshot=AIR_SNAPSHOT?.items?.length?{mode:'snapshot',items:AIR_SNAPSHOT.items.map(normalizeAir),at:AIR_SNAPSHOT.fetchedAt,url:base}:null
-  if (!base) return snapshot||{mode:'demo',items:DEMO.air}
-  try { return {mode:'live',items:await fetchAir(base),url:base} }
-  catch(err) { return {...(snapshot||{mode:'demo',items:DEMO.air}),fallback:err.message} }
+  const snapshot=AIR_SNAPSHOT?.items?.length?{mode:'snapshot',items:uniqueAir(AIR_SNAPSHOT.items),at:AIR_SNAPSHOT.fetchedAt}:null
+  const fallback=snapshot||{mode:'demo',items:DEMO.air}
+  if (!CONFIG.airProxyUrl) return fallback
+  try {
+    const json=await fetchJSON(CONFIG.airProxyUrl), recs=Array.isArray(json)?json:json?.items
+    if (!Array.isArray(recs)) throw Error('format data udara tidak dikenali')
+    const items=uniqueAir(recs)
+    if (!items.length) throw Error('proxy tidak mengembalikan kecamatan')
+    // The proxy may miss kecamatan; fill the gaps from the snapshot so the list stays complete.
+    const have=new Set(items.map(airKey)), extra=(snapshot?.items||[]).filter(a=>!have.has(airKey(a))).map(a=>({...a,fromSnapshot:true}))
+    return {mode:'live',items:[...items,...extra],at:json?.fetchedAt||null,url:CONFIG.airProxyUrl,filled:extra.length}
+  } catch(err) { return {...fallback,fallback:err.message} }
 }
-// Peat: PEAT_API_URL returns the sensor_latest() shape {generated_at, data:[...]}.
-// A Supabase RPC URL (/rest/v1/rpc/sensor_latest) is called with POST and PEAT_API_KEY as apikey.
+// Peat: n8n proxy (PEAT_PROXY_URL) -> {fetchedAt, latest:[sensor_latest()], summary24h:[24-hour summary RPC]}.
+// sensor_latest() = {generated_at, data:[{sensor_id, lokasi, moisture, ph, temperature, status, reason, latitude, longitude, created_at, umur_jam}]}.
+const rpcRows = v => { const r=Array.isArray(v)?v[0]:v; return Array.isArray(r?.data)?r.data:Array.isArray(r)?r:[] }
 function normalizePeat(json) {
-  const rows=Array.isArray(json)?json:json?.data
-  if (!Array.isArray(rows)) throw Error('format data gambut tidak dikenali')
-  return rows.map(r=>({
-    id:String(r.sensor_id??r.id??'?'), lokasi:r.lokasi??r.sensor_name??'',
-    moisture:toNum(r.moisture), ph:toNum(r.ph), temperature:toNum(r.temperature),
-    status:String(r.status??'').toLowerCase(), reason:r.reason??'',
-    at:parseWib(r.created_at), latitude:toNum(r.latitude), longitude:toNum(r.longitude)
-  }))
+  const latest=json?.latest!==undefined?rpcRows(json.latest):rpcRows(json)
+  if (!latest.length) throw Error('format data gambut tidak dikenali')
+  const summary=Object.fromEntries(rpcRows(json?.summary24h).map(r=>[String(r.sensor_id),r]))
+  return latest.map(r=>{
+    const s=summary[String(r.sensor_id)]
+    return {
+      id:String(r.sensor_id??r.id??'?'), lokasi:r.lokasi??r.sensor_name??'',
+      moisture:toNum(r.moisture), ph:toNum(r.ph), temperature:toNum(r.temperature),
+      status:String(r.status??'').toLowerCase(), reason:r.reason??'',
+      at:parseWib(r.created_at), latitude:toNum(r.latitude), longitude:toNum(r.longitude),
+      day:s?{n:toNum(s.jumlah_data),warning:toNum(s.jumlah_warning),critical:toNum(s.jumlah_critical),
+        moistureAvg:toNum(s.moisture_avg),moistureMin:toNum(s.moisture_min),moistureMax:toNum(s.moisture_max),
+        phAvg:toNum(s.ph_avg),phMin:toNum(s.ph_min),phMax:toNum(s.ph_max),tempAvg:toNum(s.temperature_avg),tempMax:toNum(s.temperature_max),
+        from:parseWib(s.dari),to:parseWib(s.sampai)}:null
+    }
+  })
 }
 async function loadPeat() {
-  if (!CONFIG.peatApiUrl) return {mode:'demo',items:DEMO.peat}
-  const rpc=/\/rest\/v1\/rpc\//.test(CONFIG.peatApiUrl), key=CONFIG.peatApiKey
-  const headers={Accept:'application/json',...(rpc?{'Content-Type':'application/json'}:{}),...(key?{apikey:key,Authorization:'Bearer '+key}:{})}
-  try { return {mode:'live',items:normalizePeat(await fetchJSON(CONFIG.peatApiUrl,rpc?{method:'POST',headers,body:'{}'}:{headers})),url:CONFIG.peatApiUrl} }
+  if (!CONFIG.peatProxyUrl) return {mode:'demo',items:DEMO.peat}
+  try { const json=await fetchJSON(CONFIG.peatProxyUrl); return {mode:'live',items:normalizePeat(json),at:json?.fetchedAt||null,url:CONFIG.peatProxyUrl} }
   catch(err) { return {mode:'demo',items:DEMO.peat,fallback:err.message} }
 }
 const cavUrl = dev => CONFIG.firebaseDbUrl.replace(/\/+$/,'')+'/'+CONFIG.cavitationPath+'/'+dev+'/latest.json'

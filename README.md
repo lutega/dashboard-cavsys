@@ -23,8 +23,8 @@ Buka `dist/index.html` langsung di browser (file://), atau sajikan dengan server
 `npx serve dist`.
 
 `build.mjs` membaca `.env` (di-gitignore) dan variabel lingkungan, lalu menanamkan objek `CONFIG` ke halaman.
-Saat build, skrip juga mengambil **snapshot** data udara dari API (lihat di bawah). Snapshot dilewati jika
-`AIR_SNAPSHOT=0` atau jaringan tidak tersedia.
+Saat build, skrip juga mengambil **snapshot** data udara dari API sebagai cadangan bila proxy n8n tidak bisa
+dimuat. Snapshot dilewati jika `AIR_SNAPSHOT=0` atau jaringan tidak tersedia.
 
 ## Konfigurasi (`.env`)
 
@@ -35,11 +35,12 @@ Saat build, skrip juga mengambil **snapshot** data udara dari API (lihat di bawa
 | `FIREBASE_DB_URL` | `https://ufb-dwc-default-rtdb.asia-southeast1.firebasedatabase.app` | Basis Realtime Database (baca publik) |
 | `CAVITATION_PATH` | `experiments/cavitation` | Path perangkat; dibaca `<path>/esp32_01/latest.json` dan `esp32_02` |
 | `CAV_REFRESH_SECONDS` | `15` | Interval polling Firebase |
-| `AIR_API_URL` | `https://api-n8n.amarmsd.my.id` | API kualitas udara (`/kecamatan`, `/konteks`) |
+| `PEAT_PROXY_URL` | `https://n8n.amarmsd.my.id/webhook/dashboard/peat` | Proxy n8n data gambut (`sensor_latest` + ringkasan 24 jam). Kosong = data contoh |
+| `PEAT_REFRESH_SECONDS` | `60` | Interval muat ulang data gambut |
+| `AIR_PROXY_URL` | `https://n8n.amarmsd.my.id/webhook/dashboard/air` | Proxy n8n kualitas udara (`/konteks` semua kecamatan). Kosong = snapshot/data contoh |
+| `AIR_REFRESH_SECONDS` | `600` | Interval muat ulang data udara (data historis) |
+| `AIR_API_URL` | `https://api-n8n.amarmsd.my.id` | API kualitas udara (`/kecamatan`, `/konteks`), hanya dipakai saat build untuk snapshot cadangan |
 | `AIR_SNAPSHOT` | `1` | `0` = jangan ambil snapshot saat build |
-| `PEAT_API_URL` | (kosong) | Endpoint data gambut terbaru, mis. `https://<project>.supabase.co/rest/v1/rpc/sensor_latest` |
-| `PEAT_API_KEY` | (kosong) | **Tertanam di dist/index.html.** Hanya untuk anon key dengan RLS read-only; jangan pernah service key |
-| `REFRESH_SECONDS` | `300` | Interval muat ulang udara/gambut saat sumbernya live |
 
 URL n8n juga bisa diganti sementara dari ikon gir → *Pengaturan asisten*. Pengaturan ini hanya berlaku di tab
 browser itu dan membuka chat baru.
@@ -69,8 +70,11 @@ tampilan dan diganti tombol tersebut.
 | Domain | Sumber | Perilaku |
 |---|---|---|
 | Kavitasi | Firebase `latest.json` (live, CORS terbuka) | Polling 15 dtk. Nilai dengan flag `...Valid = false` atau `sensorFault = true` ditampilkan "Tidak valid". Tekanan dalam Pa, target dalam bar (1 bar = 100.000 Pa). Jika Firebase gagal, perangkat itu memakai data contoh |
-| Udara | API FastAPI `api-n8n.amarmsd.my.id` | API **tidak mengirim header CORS**, sehingga browser memakai snapshot saat build (17 kecamatan, data historis sensor bergerak). Jika snapshot tidak ada, dipakai data contoh |
-| Gambut | Supabase (butuh key) | Tanpa `PEAT_API_URL`, dipakai data contoh. Adapter menerima bentuk `sensor_latest()` (`{data:[...]}`) maupun array baris `sensor_logs` |
+| Udara | Proxy n8n `GET /webhook/dashboard/air` → `{fetchedAt, items:[/konteks per kecamatan]}` | Muat ulang tiap 10 menit (data historis sensor bergerak). Jika proxy gagal, dipakai snapshot API saat build, lalu data contoh. Kecamatan duplikat dibuang, dan yang tidak ada di proxy diisi dari snapshot |
+| Gambut | Proxy n8n `GET /webhook/dashboard/peat` → `{fetchedAt, latest:[sensor_latest()], summary24h:[ringkasan 24 jam]}` | Muat ulang tiap 60 detik. Per titik: kelembaban, pH, suhu, status + alasan, waktu ukur, rentang 24 jam, dan jumlah bacaan warning/critical. Jika proxy gagal, dipakai data contoh |
+
+Proxy n8n menyimpan kredensial Supabase di server, sehingga dasbor tidak memerlukan key apa pun. Kedua proxy
+mengirim `Access-Control-Allow-Origin: *`, jadi juga bisa dibuka via file://.
 
 Mode demo chat menjawab secara lokal dari data yang tampil di panel. Mode ini juga meniru guardrail (menolak
 pertanyaan di luar tiga topik) dan alur `/puas` / `/tidak`.
